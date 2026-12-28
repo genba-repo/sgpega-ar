@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>SGペガ 組立AR</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="ar-page" content="">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#1c5cbf,#0f3877);--tarp:light-dark(#2f79e0,#1b559f);--paper:light-dark(#fff,#12161c);--ink:light-dark(#101418,#f0f3f6);--mute:light-dark(#4d565f,#aab4bf);--line:light-dark(#d5dade,#2f3740);--yellow:#ffc61a;--ok:light-dark(#08713c,#5fdc9d);--red:light-dark(#c81e14,#ff7d70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.6 "BIZ UDPGothic","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,p{margin:0}button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}svg{display:block}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px;box-shadow:0 0 0 2px #101418}
+/* 1画面: 上に3D、下に手順 */
+#app{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);height:100vh;height:100dvh;min-height:560px;background:var(--sea)}
+header{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;color:#fff}
+h1{font-size:17px;line-height:1.3;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage{position:relative;overflow:hidden;container-type:size;touch-action:pan-y;cursor:grab;color:#fff;user-select:none;-webkit-user-select:none}#gl,#bg,#lead{position:absolute;inset:0;width:100%;height:100%}#bg{display:none}#video{position:absolute;width:2px;height:2px;opacity:.01;pointer-events:none}
+#stage:has(#load) #lead,#check:empty,#note:empty{display:none}#lead{pointer-events:none}#lead *{fill:none;stroke:#fff;stroke-width:2.5}
+#inset{position:absolute;top:8px;right:12px;width:min(38cqw,42cqh,230px);aspect-ratio:1;border:3px solid #fff;pointer-events:none}#cap{position:absolute;left:-3px;right:-3px;top:100%;background:#fff;color:#101418;font-size:13px;font-weight:700;line-height:1.3;padding:3px 6px 4px;text-align:center}
+.tools{position:absolute;left:3px;top:0}.tools button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:#fff}.tools svg{width:22px;height:22px}
+#inset.off{visibility:hidden}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-weight:700}
+#panel{background:var(--paper);color:var(--ink);padding-bottom:14px}
+#bar{display:flex;gap:3px;padding:0 0 2px}#bar button{flex:1;height:26px;padding:0;border:0;background:none;display:flex;align-items:flex-start}#bar i,#bar button{position:relative}#bar i{display:block;height:8px;width:0;background:var(--ink);z-index:1}#bar button::after{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:var(--line)}#bar .past i{width:100%!important}#bar .now i{background:var(--red)}
+.head{display:flex;align-items:center;gap:14px;padding-right:16px}#no{flex:none;width:62px;height:58px;display:grid;place-items:center;background:var(--yellow);color:#101418;font-size:36px;font-weight:700;line-height:1}#title{font-size:clamp(17px,5.1vw,26px);line-height:1.25}#title,#act,#check,#note{word-break:auto-phrase;line-break:strict;text-wrap:pretty}
+.body{padding:10px 16px 0}#act{font-size:16px;line-height:1.6}#check{margin-top:8px;padding-left:28px;position:relative;font-weight:700;color:var(--ok);font-size:15px;line-height:1.5}#check::before{content:"";position:absolute;left:3px;top:4px;width:7px;height:13px;border:solid currentColor;border-width:0 3.5px 3.5px 0;transform:rotate(42deg)}#note{margin-top:5px;padding-left:28px;font-size:14px;line-height:1.5;color:var(--mute)}
+.ctl{display:flex;gap:8px;padding:10px 16px 0}.ic{width:52px;height:52px;border:2px solid var(--ink);background:none;display:grid;place-items:center;flex:none;padding:0}.ic:disabled{opacity:.28}.ic svg{width:24px;height:24px;fill:currentColor}#play svg{display:none}#play[data-s=play] .p,#play[data-s=pause] .s,#play[data-s=again] .r{display:block}
+.go{flex:1;min-height:52px;border:0;background:var(--yellow);color:#101418;font-size:18px;font-weight:700}
+#quit,#status,.place{display:none}
+/* PC・タブレット横 */
+@media (min-width:900px) and (min-height:520px){#app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 420px;min-height:520px}header{grid-column:1/-1;padding:0 20px}#panel{display:flex;flex-direction:column;padding-bottom:24px}.head{gap:20px}#no{width:92px;height:88px;font-size:52px}#title{font-size:24px}.body{padding:22px 24px 0;flex:1}#act{font-size:18px;line-height:1.75}#check{font-size:17px;margin-top:18px}#note{font-size:15px;margin-top:10px}.ctl{padding:0 24px}#inset{top:12px;right:20px}#cap{font-size:15px}.tools{left:9px;top:4px}}
+/* 横向きのスマホ */
+@media (orientation:landscape) and (max-height:519px){#app{height:auto;min-height:100vh;min-height:100dvh;grid-template:auto minmax(0,1fr)/minmax(0,1fr) min(44vw,380px)}header{grid-column:1/-1}.body{padding-top:6px}.head{gap:10px}#no{width:48px;height:42px;font-size:27px}#title{font-size:19px}#act,#check{font-size:15px;line-height:1.5}#note{font-size:13px}}
+/* 縦の短いスマホ画面（ブラウザの上下バーがあるとき）: 文字欄を詰めて、3Dを広く */
+@media (max-height:760px) and (max-width:899px) and (orientation:portrait){header{min-height:40px}#panel{padding-bottom:10px}#bar button{height:20px}#no{width:50px;height:44px;font-size:28px}#title{font-size:min(20px,5vw)}.body{padding:7px 14px 0}#act{font-size:15px;line-height:1.5}#check{font-size:14px;margin-top:5px;padding-left:24px;line-height:1.45}#check::before{top:2px}#note{font-size:12.5px;line-height:1.45;margin-top:3px;padding-left:24px}.ctl{padding:8px 14px 0}.ic{width:48px;height:46px}.go{min-height:46px;font-size:17px}#cap{font-size:12px;padding:2px 4px 3px}}
+/* AR中: 映像を画面いっぱいに出し、文字と操作は下の半透明の欄へまとめる。映像の上に重ねるのは × と短い案内だけ。場所を選ぶ間は欄を出さない */
+.ar{background:#0b0d10;overflow:hidden}.ar header,.ar .tools,.ar .go,.ar #inset,.ar #lead,.ar[data-phase=aim] #panel{display:none}.ar #app{position:fixed;inset:0;display:block;height:auto;min-height:0;background:none}.ar #stage{position:absolute;inset:0;touch-action:none}.ar #bg{display:block}.ar[data-mode=xr]{background:transparent}.ar[data-mode=xr] #gl,.ar[data-mode=xr] #bg{display:none}
+.ar #panel{color-scheme:dark;--ok:#8ff0bd;--mute:#dfe5ea;--line:rgb(255 255 255/.32);position:absolute;left:0;right:0;bottom:0;display:block;padding-bottom:10px;background:rgb(10 14 19/.66);text-shadow:0 0 3px rgb(0 0 0/.75)}
+.ar #bar{gap:2px;padding:3px 0 0}.ar #bar button{height:14px}.ar #bar i,.ar #bar button::after{height:5px}.ar .head{gap:10px}.ar #no{width:40px;height:34px;font-size:22px;text-shadow:none}.ar #title{font-size:min(18px,4.9vw)}
+.ar .body{padding:5px 12px 0}.ar #act,.ar #check{font-size:15px;line-height:1.42}.ar #check{margin-top:3px;padding-left:24px}.ar #check::before{top:2px}.ar #note{font-size:13px;line-height:1.4;margin-top:2px;padding-left:24px}
+.ar .ctl{gap:6px;padding:8px 12px 0}.ar .ic{flex:1;max-width:110px;height:44px;border:0;background:rgb(255 255 255/.18)}.ar .place{display:flex;gap:6px;margin-left:auto;padding-left:6px}.place button{min-height:44px;padding:0 9px;border:1.5px solid rgb(255 255 255/.55);background:none;color:#fff;font-size:13px;font-weight:700;line-height:1.2;white-space:nowrap;text-shadow:inherit}
+.ar #quit{display:grid;place-items:center;position:absolute;z-index:3;left:0;top:0;width:60px;height:60px;padding:0;border:0;background:none;color:#fff}#quit svg{width:36px;height:36px;padding:10px;background:rgb(10 14 19/.6);stroke:currentColor;stroke-width:3.4}
+.ar #status{display:block;position:absolute;z-index:2;left:60px;right:60px;top:12px;width:fit-content;max-width:330px;margin:0 auto;padding:7px 12px;background:rgb(10 14 19/.76);color:#fff;font-size:15px;font-weight:700;line-height:1.45;text-align:center;text-wrap:balance;word-break:auto-phrase;pointer-events:none}.ar[data-phase=aim] #status{font-size:17px;padding:9px 14px}
+@media (min-width:900px),(orientation:landscape) and (max-height:519px){.ar #panel{left:auto;right:16px;bottom:16px;width:min(42vw,380px)}.ar .place{position:fixed;left:60px;top:12px;margin:0;padding:0}.ar .place button{min-height:36px;border-color:transparent;background:rgb(10 14 19/.6)}}
+@media (orientation:landscape) and (max-height:519px){.ar[data-phase=on] #status{top:58px;left:12px;right:calc(min(42vw,380px) + 28px)}}
+.ar .place button[aria-pressed=true]{background:#fff;border-color:#fff;color:#101418;text-shadow:none}
+/* 案内 */
+dialog{border:0;padding:22px 18px 18px;width:min(420px,100%);max-width:100%;margin:auto auto 0;background:var(--paper);color:var(--ink)}dialog::backdrop{background:rgb(8 12 20/.66)}dialog h2{font-size:22px;line-height:1.3}dialog p{margin-top:8px;overflow-wrap:anywhere}#ask canvas{display:block;width:min(260px,100%);margin:16px auto 0;image-rendering:pixelated}dialog div{display:grid;gap:10px;margin-top:18px}dialog div button{min-height:50px;font-weight:700}.sub{border:2px solid currentColor;background:none}#why{margin-top:12px;font-size:12px;line-height:1.5;opacity:.72}.go[data-wait]{background:#d9b44a}@media (min-width:600px){dialog{margin:auto}}
+#credit dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:16px 0 0;font-size:15px;line-height:1.5}#credit dt{color:var(--mute)}#credit dd{margin:0;overflow-wrap:anywhere}#credit p{margin-top:14px;font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+  <header><h1>SGペガ 組立AR</h1></header>
+  <div id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="bg" aria-hidden="true"></canvas>
+    <canvas id="gl" role="img" aria-label="作業台の組み立てを手順ごとに動かして見せる3D"></canvas>
+    <svg id="lead" aria-hidden="true"><line/><circle r="14"/></svg>
+    <div id="inset" class="off"><div id="cap"></div></div>
+    <div class="tools"><button type="button" id="info" aria-haspopup="dialog" aria-label="クレジットを表示" title="クレジット"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.8" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="7.3" r="1.6" fill="currentColor"/><path d="M12 10.8V17.6" stroke="currentColor" stroke-width="2.8"/></svg></button></div>
+    <i id="probe" style="position:absolute;width:0;height:0;color:var(--sea);background:var(--tarp)"></i>
+    <div id="load">3Dを準備しています</div>
+  </div>
+  <button type="button" id="quit" aria-label="ARを終了"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg></button>
+  <p id="status" role="status" hidden></p>
+  <div id="panel">
+    <div id="bar"></div>
+    <div class="head"><div id="no">1</div><h2 id="title" aria-live="polite">主脚を開く</h2></div>
+    <div class="body"><p id="act"></p><p id="check"></p><p id="note"></p></div>
+    <div class="ctl">
+      <button type="button" class="ic" id="prev" aria-label="前の手順"><svg viewBox="0 0 24 24"><path d="M5 4h3v16H5zM20 4v16L9 12z"/></svg></button>
+      <button type="button" class="ic" id="play" data-s="pause" aria-label="一時停止"><svg class="p" viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg><svg class="s" viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg><svg class="r" viewBox="0 0 24 24"><path d="M12 5V1L6 6.5 12 12V8a5 5 0 1 1-5 5H4a8 8 0 1 0 8-8z"/></svg></button>
+      <button type="button" class="ic" id="next" aria-label="次の手順"><svg viewBox="0 0 24 24"><path d="M16 4h3v16h-3zM4 4l11 8L4 20z"/></svg></button>
+      <div class="place"><button type="button" id="again">置き直す</button><button type="button" id="real" aria-pressed="false">ほぼ原寸</button></div>
+      <button type="button" class="go" id="goAR" data-wait disabled>読み込み中…</button>
+    </div>
+  </div>
+</main>
+<dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p id="askM"></p><canvas id="qr" role="img" aria-label="このページを開くQRコード" hidden></canvas><div><button type="button" class="go" id="start" hidden>カメラを起動</button><button type="button" class="go" id="copy" hidden>リンクをコピー</button><button type="button" class="sub" id="shut">閉じる</button></div><p id="why" hidden></p></dialog>
+<!-- クレジット（ⓘを押すと出る窓）。「（仮）」の付いた文字を書き換える -->
+<dialog id="credit" aria-labelledby="creditT"><h2 id="creditT">クレジット</h2><dl>
+<dt>制作</dt><dd>会社名（仮）</dd>
+<dt>監修</dt><dd>氏名（仮）</dd>
+<dt>3Dデータ</dt><dd>作成者名（仮）</dd>
+</dl><p>© 2026 会社名（仮）</p>
+<div><button type="button" class="sub">閉じる</button></div></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
